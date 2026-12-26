@@ -20,8 +20,8 @@ github.com/containerd/console v1.0.5 h1:R0ymNeydRqH2DmakFNdmjR2k0t7UPuiOV/N/27/q
 github.com/containerd/console v1.0.5/go.mod h1:YynlIjWYF8myEu6sdkwKIvGQq+cOckRm6So2avqoYAk=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
-github.com/go-ozzo/ozzo-validation/v4 v4.6.0 h1:r/2kih3srbLPooAVtfqP5LrkQ+ydUibzOmEjq3NZiKk=
-github.com/go-ozzo/ozzo-validation/v4 v4.6.0/go.mod h1:zGDObjgC33S3GGdAiAVanGqqA3MH5HdlxH9wPeCL88E=
+github.com/go-ozzo/ozzo-validation/v4 v4.7.0 h1:YA6QTZvnqZrTq34HrlYvZq8tLXJ1h4gEY1t6lUv0GEs=
+github.com/go-ozzo/ozzo-validation/v4 v4.7.0/go.mod h1:zGDObjgC33S3GGdAiAVanGqqA3MH5HdlxH9wPeCL88E=
 github.com/hugoh/cellular-signal/v2 v2.0.4 h1:1KLbIxI3kAif/B5VsKiu4ghqRvYg06VHV35Rbf+tgss=
 github.com/hugoh/cellular-signal/v2 v2.0.4/go.mod h1:DPKMaNLvmnfda5i3Y7CKHUFuAOE0i/l5f8n3xHWIHEU=
 github.com/hugoh/tmhi-gateway/v3 v3.2.2 h1:ysAvfNUbGpUItSiRA+QBeN/9STlul/NLNTPoGJ69qOg=
@@ -50,8 +50,8 @@ github.com/urfave/cli-altsrc/v3 v3.1.0 h1:6E5+kXeAWmRxXlPgdEVf9VqVoTJ2MJci0UMpUi
 github.com/urfave/cli-altsrc/v3 v3.1.0/go.mod h1:VcWVTGXcL3nrXUDJZagHAeUX702La3PKeWav7KpISqA=
 github.com/urfave/cli-validation v0.0.0-20230629031421-92802a7fd6e9 h1:0duqQ/14jGa2B4usaOvicOePPD3DYdoTpmYpGzd9L4A=
 github.com/urfave/cli-validation v0.0.0-20230629031421-92802a7fd6e9/go.mod h1:qyU1dcSkQ52ejKL1Ke17LLbxXkToUUK/DmCj+h1WuKs=
-github.com/urfave/cli/v3 v3.15.2 h1:fF/lW0hE84/lkmMLTybIPj7RcGmlJ0zAkkw1UNBe02k=
-github.com/urfave/cli/v3 v3.15.2/go.mod h1:46u8vEChwARuHoD5yXzYNOFNgcle005IZDuzevnAdvo=
+github.com/urfave/cli/v3 v3.16.0 h1:aBdFTjfpSCKQOnaN1UcHrpru+3Eg28KQOsAO344CgFk=
+github.com/urfave/cli/v3 v3.16.0/go.mod h1:46u8vEChwARuHoD5yXzYNOFNgcle005IZDuzevnAdvo=
 github.com/zenizh/go-capturer v0.0.0-20211219060012-52ea6c8fed04 h1:qXafrlZL1WsJW5OokjraLLRURHiw0OzKHD/RNdspp4w=
 github.com/zenizh/go-capturer v0.0.0-20211219060012-52ea6c8fed04/go.mod h1:FiwNQxz6hGoNFBC4nIx+CxZhI3nne5RmIOlT/MXcSD4=
 go.uber.org/goleak v1.3.0 h1:2K3zAYmnTNqV73imy9J1T3WC+gmCePx2hEGkimedGto=
