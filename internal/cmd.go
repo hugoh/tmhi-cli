@@ -33,12 +33,18 @@ type app struct {
 	confirm     func(ctx context.Context, msg string, defaultVal bool) (bool, error)
 }
 
-func newApp() *app {
+func newApp(userAgent string) *app {
 	return &app{
-		config:      &Config{},
-		initGateway: initGateway,
-		newSpinner:  newPtermSpinner,
-		confirm:     ptermConfirm,
+		config: &Config{},
+		initGateway: func(cfg *Config) (tmhi.Gateway, error) {
+			if err := cfg.Validate(); err != nil {
+				return nil, err
+			}
+
+			return getGateway(cfg, userAgent)
+		},
+		newSpinner: newPtermSpinner,
+		confirm:    ptermConfirm,
 	}
 }
 
@@ -190,15 +196,6 @@ func runWithFeedback(
 	)
 
 	return err
-}
-
-//nolint:ireturn
-func initGateway(cfg *Config) (tmhi.Gateway, error) {
-	if err := cfg.Validate(); err != nil {
-		return nil, err
-	}
-
-	return getGateway(cfg, "")
 }
 
 func (a *app) login(ctx context.Context, _ *cli.Command) error {
@@ -415,14 +412,7 @@ func Cmd(version string) error {
 	var configFile string
 
 	configSource := altsrc.NewStringPtrSourcer(&configFile)
-	cliApp := newApp()
-	cliApp.initGateway = func(cfg *Config) (tmhi.Gateway, error) {
-		if err := cfg.Validate(); err != nil {
-			return nil, err
-		}
-
-		return getGateway(cfg, appName+"/"+version)
-	}
+	cliApp := newApp(appName + "/" + version)
 
 	root := &cli.Command{
 		Name:     appName,

@@ -425,7 +425,7 @@ func TestInitGateway(t *testing.T) {
 			Timeout:  5 * time.Second,
 		}
 
-		g, err := initGateway(cfg)
+		g, err := newApp("").initGateway(cfg)
 		require.NoError(t, err)
 		assert.NotNil(t, g)
 	})

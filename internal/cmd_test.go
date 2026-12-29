@@ -180,13 +180,13 @@ func TestDefaultConfigPath_HomeError(t *testing.T) {
 func TestBuildFlags(t *testing.T) {
 	var configFile string
 
-	flags := newApp().flags(&configFile, nil)
+	flags := newApp("").flags(&configFile, nil)
 
 	require.Len(t, flags, 11)
 }
 
 func TestBuildCommands(t *testing.T) {
-	commands := newApp().commands()
+	commands := newApp("").commands()
 
 	require.Len(t, commands, 6)
 	require.Equal(t, "login", commands[0].Name)
@@ -364,7 +364,7 @@ func TestDebugFlagAction(t *testing.T) {
 
 	var configFile string
 
-	flags := newApp().flags(&configFile, nil)
+	flags := newApp("").flags(&configFile, nil)
 
 	var debugFlag *cli.BoolFlag
 
@@ -390,7 +390,7 @@ func TestQuietFlagAction(t *testing.T) {
 
 	var configFile string
 
-	flags := newApp().flags(&configFile, nil)
+	flags := newApp("").flags(&configFile, nil)
 
 	var quietFlag *cli.BoolFlag
 
@@ -420,13 +420,13 @@ func TestInitGateway_Success(t *testing.T) {
 		Retries:  1,
 	}
 
-	gateway, err := initGateway(cfg)
+	gateway, err := newApp("").initGateway(cfg)
 	require.NoError(t, err)
 	assert.NotNil(t, gateway)
 }
 
 func TestInitGateway_ValidationError(t *testing.T) {
-	gateway, err := initGateway(&Config{})
+	gateway, err := newApp("").initGateway(&Config{})
 	require.Error(t, err)
 	assert.Nil(t, gateway)
 }
