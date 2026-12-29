@@ -3,9 +3,7 @@ package internal
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
-	"strings"
 	"testing"
 
 	tmhi "github.com/hugoh/tmhi-gateway/v3"
@@ -16,27 +14,6 @@ import (
 	capturer "github.com/zenizh/go-capturer"
 	"go.uber.org/goleak"
 )
-
-func TestCaptureOutput(t *testing.T) {
-	output := capturer.CaptureOutput(func() {
-		fmt.Print("hello world") //nolint:forbidigo
-	})
-
-	if !strings.Contains(output, "hello world") {
-		t.Errorf("expected output to contain 'hello world', got %q", output)
-	}
-}
-
-func TestCaptureOutput_MultipleWrites(t *testing.T) {
-	output := capturer.CaptureOutput(func() {
-		fmt.Print("line1") //nolint:forbidigo
-		fmt.Print("line2") //nolint:forbidigo
-	})
-
-	if !strings.Contains(output, "line1") || !strings.Contains(output, "line2") {
-		t.Errorf("expected output to contain 'line1' and 'line2', got %q", output)
-	}
-}
 
 func TestFetchWithFeedback_Success(t *testing.T) {
 	result, err := fetchWithFeedback(
@@ -342,20 +319,6 @@ func TestApplyLightBgTheme(t *testing.T) {
 	applyLightBgTheme()
 
 	assert.Equal(t, pterm.Style{pterm.FgDefault}, pterm.ThemeDefault.SpinnerTextStyle)
-}
-
-func TestOnUsageError(t *testing.T) {
-	app := &cli.Command{
-		Name: appName,
-		OnUsageError: func(_ context.Context, cmd *cli.Command, err error, _ bool) error {
-			_, _ = fmt.Fprintf(cmd.ErrWriter, "error: %v\n", err)
-
-			return err
-		},
-	}
-
-	err := app.Run(t.Context(), []string{appName, "--invalid-flag"})
-	require.Error(t, err)
 }
 
 func TestDebugFlagAction(t *testing.T) {

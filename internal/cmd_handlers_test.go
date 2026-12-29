@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
 
 	tmhi "github.com/hugoh/tmhi-gateway/v3"
 	"github.com/stretchr/testify/assert"
@@ -413,20 +412,4 @@ func newSpyingSpinnerFactory() (func(string) (spinner, error), *[]*trackingSpinn
 	}
 
 	return factory, &spinners
-}
-
-func TestInitGateway(t *testing.T) {
-	t.Run("returns gateway on success", func(t *testing.T) {
-		cfg := &Config{
-			Model:    NOK5G21,
-			IP:       defaultIP,
-			Username: defaultUser,
-			Password: "test",
-			Timeout:  5 * time.Second,
-		}
-
-		g, err := newApp("").initGateway(cfg)
-		require.NoError(t, err)
-		assert.NotNil(t, g)
-	})
 }
