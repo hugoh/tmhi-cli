@@ -5,8 +5,6 @@ import (
 	"fmt"
 
 	"github.com/pterm/pterm"
-	altsrc "github.com/urfave/cli-altsrc/v3"
-	toml "github.com/urfave/cli-altsrc/v3/toml"
 	clival "github.com/urfave/cli-validation"
 	"github.com/urfave/cli/v3"
 )
@@ -83,15 +81,14 @@ func (a *app) commands() []*cli.Command {
 	}
 }
 
-func (a *app) flags(configFile *string, configSource altsrc.Sourcer) []cli.Flag { //nolint:funlen
+func (a *app) flags() []cli.Flag { //nolint:funlen
 	return []cli.Flag{
 		&cli.StringFlag{
-			Name:        ConfigConfig,
-			Aliases:     []string{"c"},
-			Usage:       "use the specified TOML configuration file",
-			Value:       defaultConfigPath(),
-			Destination: configFile,
-			TakesFile:   true,
+			Name:      ConfigConfig,
+			Aliases:   []string{"c"},
+			Usage:     "use the specified TOML configuration file",
+			Value:     defaultConfigPath(),
+			TakesFile: true,
 		},
 		&cli.BoolFlag{
 			Name:        ConfigDebug,
@@ -135,44 +132,36 @@ func (a *app) flags(configFile *string, configSource altsrc.Sourcer) []cli.Flag 
 		},
 		&cli.StringFlag{
 			Name:        ConfigModel,
-			Sources:     cli.NewValueSourceChain(toml.TOML(ConfigModel, configSource)),
 			Usage:       fmt.Sprintf("gateway model: options: %s, %s", ARCADYAN, NOK5G21),
 			Destination: &a.config.Model,
 		},
 		&cli.StringFlag{
 			Name:        ConfigIP,
-			Sources:     cli.NewValueSourceChain(toml.TOML(ConfigIP, configSource)),
 			Value:       defaultIP,
 			Usage:       "gateway IP",
 			Destination: &a.config.IP,
 		},
 		&cli.StringFlag{
 			Name:        ConfigUsername,
-			Sources:     cli.NewValueSourceChain(toml.TOML(ConfigUsername, configSource)),
 			Value:       defaultUser,
 			Usage:       "admin username",
 			Destination: &a.config.Username,
 		},
 		&cli.StringFlag{
-			Name: ConfigPassword,
-			Sources: cli.NewValueSourceChain(
-				cli.EnvVar(envPassword),
-				toml.TOML(ConfigPassword, configSource),
-			),
+			Name:        ConfigPassword,
+			Sources:     cli.EnvVars(envPassword),
 			Required:    false,
 			Usage:       "admin password",
 			Destination: &a.config.Password,
 		},
 		&cli.IntFlag{
 			Name:        ConfigRetries,
-			Sources:     cli.NewValueSourceChain(toml.TOML(ConfigRetries, configSource)),
 			Value:       0,
 			Usage:       "number of retries",
 			Destination: &a.config.Retries,
 		},
 		&cli.DurationFlag{
 			Name:        ConfigTimeout,
-			Sources:     cli.NewValueSourceChain(toml.TOML(ConfigTimeout, configSource)),
 			Value:       DefaultTimeout,
 			Usage:       "request timeout (e.g. 5s, 1m)",
 			Destination: &a.config.Timeout,

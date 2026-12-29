@@ -14,7 +14,6 @@ import (
 	"github.com/pterm/pterm"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	altsrc "github.com/urfave/cli-altsrc/v3"
 	"github.com/urfave/cli/v3"
 	capturer "github.com/zenizh/go-capturer"
 	"go.uber.org/goleak"
@@ -160,9 +159,7 @@ func TestDefaultConfigPath_HomeError(t *testing.T) {
 }
 
 func TestBuildFlags(t *testing.T) {
-	var configFile string
-
-	flags := newApp("").flags(&configFile, nil)
+	flags := newApp("").flags()
 
 	require.Len(t, flags, 11)
 }
@@ -296,9 +293,7 @@ func TestDebugFlagAction(t *testing.T) {
 	pterm.DisableDebugMessages()
 	t.Cleanup(pterm.DisableDebugMessages)
 
-	var configFile string
-
-	flags := newApp("").flags(&configFile, nil)
+	flags := newApp("").flags()
 
 	var debugFlag *cli.BoolFlag
 
@@ -323,9 +318,7 @@ func TestQuietFlagAction(t *testing.T) {
 	pterm.EnableOutput()
 	t.Cleanup(pterm.EnableOutput)
 
-	var configFile string
-
-	flags := newApp("").flags(&configFile, nil)
+	flags := newApp("").flags()
 
 	var quietFlag *cli.BoolFlag
 
@@ -526,12 +519,14 @@ func TestCmd_BadConfigFileIsReported(t *testing.T) {
 func parseConfig(t *testing.T, args ...string) *Config {
 	t.Helper()
 
-	var configFile string
-
 	a := newApp("")
 	cmd := &cli.Command{
-		Flags:  a.flags(&configFile, altsrc.NewStringPtrSourcer(&configFile)),
+		Flags:  a.flags(),
+		Before: before,
 		Action: func(context.Context, *cli.Command) error { return nil },
+		Commands: []*cli.Command{
+			{Name: cmdStatus, Action: func(context.Context, *cli.Command) error { return nil }},
+		},
 	}
 	require.NoError(t, cmd.Run(t.Context(), append([]string{appName}, args...)))
 
@@ -574,4 +569,43 @@ password = "s3cret"
 		Timeout:  10 * time.Second,
 		Retries:  2,
 	}, parseConfig(t, "-c", path))
+}
+
+func TestConfigFlagPosition(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	require.NoError(t, os.WriteFile(
+		filepath.Join(home, ".tmhi-cli.toml"),
+		[]byte("retries = 9\n[gateway]\nmodel = \"ARCADYAN\"\n"),
+		0o600,
+	))
+
+	path := writeConfig(t, "[gateway]\nmodel = \"NOK5G21\"\nip = \"10.0.0.1\"\n")
+
+	for name, args := range map[string][]string{
+		"before the command": {"-c", path, cmdStatus},
+		"after the command":  {cmdStatus, "-c", path},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := parseConfig(t, args...)
+			assert.Equal(t, NOK5G21, cfg.Model)
+			assert.Equal(t, "10.0.0.1", cfg.IP)
+			assert.Zero(t, cfg.Retries, "the default file must not be read")
+		})
+	}
+
+	t.Run("flags after the command win over the file", func(t *testing.T) {
+		cfg := parseConfig(t, cmdStatus, "-c", path, "--"+ConfigIP, "10.0.0.2")
+		assert.Equal(t, "10.0.0.2", cfg.IP)
+		assert.Equal(t, NOK5G21, cfg.Model)
+	})
+}
+
+func TestCmd_InvalidConfigValueNamesFileAndKey(t *testing.T) {
+	path := writeConfig(t, "timeout = 10\n")
+
+	_, stderr, err := runCmd(t, "--config", path, cmdStatus)
+	require.ErrorIs(t, err, errConfigFile)
+	assert.Contains(t, stderr, path)
+	assert.Contains(t, stderr, ConfigTimeout)
 }

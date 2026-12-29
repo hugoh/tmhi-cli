@@ -14,7 +14,6 @@ import (
 	tmhi "github.com/hugoh/tmhi-gateway/v3"
 	"github.com/muesli/termenv"
 	"github.com/pterm/pterm"
-	altsrc "github.com/urfave/cli-altsrc/v3"
 	"github.com/urfave/cli/v3"
 	"golang.org/x/term"
 )
@@ -437,24 +436,24 @@ func setupColor(cmd *cli.Command) {
 	}
 }
 
+// before runs once every flag is parsed, including those after the command.
+func before(ctx context.Context, cmd *cli.Command) (context.Context, error) {
+	setupColor(cmd)
+
+	return ctx, loadConfigFile(cmd)
+}
+
 // Cmd runs the CLI application with the given version string.
 func Cmd(version string) error {
-	var configFile string
-
-	configSource := altsrc.NewStringPtrSourcer(&configFile)
 	cliApp := newApp(appName + "/" + version)
 
 	root := &cli.Command{
 		Name:     appName,
 		Usage:    "Utility to interact with T-Mobile Home Internet gateway",
 		Version:  version,
-		Flags:    cliApp.flags(&configFile, configSource),
+		Flags:    cliApp.flags(),
 		Commands: cliApp.commands(),
-		Before: func(ctx context.Context, cmd *cli.Command) (context.Context, error) {
-			setupColor(cmd)
-
-			return ctx, checkConfigFile(configFile, cmd.IsSet(ConfigConfig))
-		},
+		Before:   before,
 		OnUsageError: func(_ context.Context, _ *cli.Command, err error, _ bool) error {
 			return err
 		},

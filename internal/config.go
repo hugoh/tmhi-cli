@@ -11,6 +11,7 @@ import (
 	"github.com/BurntSushi/toml"
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/go-ozzo/ozzo-validation/v4/is"
+	"github.com/urfave/cli/v3"
 )
 
 // ErrInvalidConfig is returned when configuration validation fails.
@@ -64,17 +65,46 @@ func (c *Config) Validate(needsLogin bool) error {
 	return nil
 }
 
-// checkConfigFile reports problems that cli-altsrc silently ignores when it
-// reads the flag values from the file.
-func checkConfigFile(path string, required bool) error {
-	var content map[string]any
+// loadConfigFile sets the flags that were given neither on the command line nor
+// in the environment from the configuration file.
+func loadConfigFile(cmd *cli.Command) error {
+	path := cmd.String(ConfigConfig)
 
-	_, err := toml.DecodeFile(path, &content)
-	if err == nil || (!required && errors.Is(err, os.ErrNotExist)) {
-		return nil
+	var content map[string]any
+	if _, err := toml.DecodeFile(path, &content); err != nil {
+		if !cmd.IsSet(ConfigConfig) && errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+
+		return fmt.Errorf("%w %q: %w", errConfigFile, path, err)
 	}
 
-	return fmt.Errorf("%w %q: %w", errConfigFile, path, err)
+	for _, name := range []string{
+		ConfigModel, ConfigIP, ConfigUsername, ConfigPassword, ConfigRetries, ConfigTimeout,
+	} {
+		value, found := lookupConfigValue(content, name)
+		if !found || cmd.IsSet(name) {
+			continue
+		}
+
+		if err := cmd.Set(name, fmt.Sprint(value)); err != nil {
+			return fmt.Errorf("%w %q: %s: %w", errConfigFile, path, name, err)
+		}
+	}
+
+	return nil
+}
+
+// lookupConfigValue finds a "key" or "table.key" value.
+func lookupConfigValue(content map[string]any, name string) (any, bool) {
+	if table, key, nested := strings.Cut(name, "."); nested {
+		content, _ = content[table].(map[string]any)
+		name = key
+	}
+
+	value, found := content[name]
+
+	return value, found
 }
 
 func describeFieldErrors(errs validation.Errors) string {
