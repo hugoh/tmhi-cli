@@ -29,6 +29,8 @@ const (
 	ConfigUsername    string = ConfigLogin + "username"
 )
 
+const envPassword = "TMHI_PASSWORD"
+
 func (a *app) commands() []*cli.Command {
 	return []*cli.Command{
 		{
@@ -152,8 +154,11 @@ func (a *app) flags(configFile *string, configSource altsrc.Sourcer) []cli.Flag 
 			Destination: &a.config.Username,
 		},
 		&cli.StringFlag{
-			Name:        ConfigPassword,
-			Sources:     cli.NewValueSourceChain(toml.TOML(ConfigPassword, configSource)),
+			Name: ConfigPassword,
+			Sources: cli.NewValueSourceChain(
+				cli.EnvVar(envPassword),
+				toml.TOML(ConfigPassword, configSource),
+			),
 			Required:    false,
 			Usage:       "admin password",
 			Destination: &a.config.Password,

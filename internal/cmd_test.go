@@ -14,6 +14,7 @@ import (
 	"github.com/pterm/pterm"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	altsrc "github.com/urfave/cli-altsrc/v3"
 	"github.com/urfave/cli/v3"
 	capturer "github.com/zenizh/go-capturer"
 	"go.uber.org/goleak"
@@ -518,4 +519,33 @@ func TestCmd_BadConfigFileIsReported(t *testing.T) {
 		_, _, err := runCmd(t, cmdStatus)
 		require.ErrorIs(t, err, ErrInvalidConfig)
 	})
+}
+
+func parseConfig(t *testing.T, args ...string) *Config {
+	t.Helper()
+
+	var configFile string
+
+	a := newApp("")
+	cmd := &cli.Command{
+		Flags:  a.flags(&configFile, altsrc.NewStringPtrSourcer(&configFile)),
+		Action: func(context.Context, *cli.Command) error { return nil },
+	}
+	require.NoError(t, cmd.Run(t.Context(), append([]string{appName}, args...)))
+
+	return a.config
+}
+
+func TestPasswordPrecedence(t *testing.T) {
+	path := writeConfig(t, "[login]\npassword = \"from-file\"\n")
+
+	assert.Equal(t, "from-file", parseConfig(t, "-c", path).Password)
+
+	t.Setenv("TMHI_PASSWORD", "from-env")
+	assert.Equal(t, "from-env", parseConfig(t, "-c", path).Password)
+	assert.Equal(
+		t,
+		"from-flag",
+		parseConfig(t, "-c", path, "--login.password", "from-flag").Password,
+	)
 }
