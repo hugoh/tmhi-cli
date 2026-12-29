@@ -3,6 +3,7 @@ package internal
 import (
 	"bytes"
 	"os"
+	"strings"
 	"testing"
 
 	tmhi "github.com/hugoh/tmhi-gateway/v3"
@@ -171,4 +172,14 @@ func TestDisplaySignalMetrics_Output(t *testing.T) {
 	for _, want := range []string{"RSRP", "RSRQ", "RSSI", "SINR", "-100", "42"} {
 		assert.Contains(t, buf.String(), want)
 	}
+}
+
+func TestDisplaySignalMetrics_MissingPowerIsNotRated(t *testing.T) {
+	buf := captureDefaultOutput(t)
+
+	displaySignalMetrics("Test Signal", &tmhi.SignalData{RSRP: 0, RSRQ: -12, RSSI: 0, SINR: 0})
+
+	assert.Equal(t, 2, strings.Count(buf.String(), "n/a"), "RSRP and RSSI are never 0 dBm")
+	assert.NotContains(t, buf.String(), "Excellent")
+	assert.Contains(t, buf.String(), "0 dB ", "0 dB is a valid SINR")
 }
