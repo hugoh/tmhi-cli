@@ -28,7 +28,7 @@ type spinner interface {
 // so tests can swap them without mutating package state.
 type app struct {
 	config      *Config
-	initGateway func(*Config) (tmhi.Gateway, error)
+	initGateway func(cfg *Config, needsLogin bool) (tmhi.Gateway, error)
 	newSpinner  func(message string) (spinner, error)
 	confirm     func(ctx context.Context, msg string, defaultVal bool) (bool, error)
 }
@@ -36,8 +36,8 @@ type app struct {
 func newApp(userAgent string) *app {
 	return &app{
 		config: &Config{},
-		initGateway: func(cfg *Config) (tmhi.Gateway, error) {
-			if err := cfg.Validate(); err != nil {
+		initGateway: func(cfg *Config, needsLogin bool) (tmhi.Gateway, error) {
+			if err := cfg.Validate(needsLogin); err != nil {
 				return nil, err
 			}
 
@@ -213,7 +213,7 @@ func runWithFeedback(
 }
 
 func (a *app) login(ctx context.Context, _ *cli.Command) error {
-	gateway, err := a.initGateway(a.config)
+	gateway, err := a.initGateway(a.config, true)
 	if err != nil {
 		return err
 	}
@@ -240,7 +240,7 @@ func (a *app) req(ctx context.Context, cmd *cli.Command) error {
 		return ErrReqMethod
 	}
 
-	gateway, err := a.initGateway(a.config)
+	gateway, err := a.initGateway(a.config, cmd.Bool(cmdLogin))
 	if err != nil {
 		return err
 	}
@@ -277,7 +277,7 @@ func (a *app) req(ctx context.Context, cmd *cli.Command) error {
 }
 
 func (a *app) info(ctx context.Context, _ *cli.Command) error {
-	gateway, err := a.initGateway(a.config)
+	gateway, err := a.initGateway(a.config, false)
 	if err != nil {
 		return err
 	}
@@ -294,7 +294,7 @@ func (a *app) info(ctx context.Context, _ *cli.Command) error {
 }
 
 func (a *app) status(ctx context.Context, _ *cli.Command) error {
-	gateway, err := a.initGateway(a.config)
+	gateway, err := a.initGateway(a.config, false)
 	if err != nil {
 		return err
 	}
@@ -327,7 +327,7 @@ func statusError(result *tmhi.StatusResult) error {
 }
 
 func (a *app) signal(ctx context.Context, _ *cli.Command) error {
-	gateway, err := a.initGateway(a.config)
+	gateway, err := a.initGateway(a.config, false)
 	if err != nil {
 		return err
 	}
@@ -344,7 +344,7 @@ func (a *app) signal(ctx context.Context, _ *cli.Command) error {
 }
 
 func (a *app) reboot(ctx context.Context, cmd *cli.Command) error {
-	gateway, err := a.initGateway(a.config)
+	gateway, err := a.initGateway(a.config, true)
 	if err != nil {
 		return err
 	}

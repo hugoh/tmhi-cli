@@ -354,13 +354,13 @@ func TestInitGateway_Success(t *testing.T) {
 		Retries:  1,
 	}
 
-	gateway, err := newApp("").initGateway(cfg)
+	gateway, err := newApp("").initGateway(cfg, true)
 	require.NoError(t, err)
 	assert.NotNil(t, gateway)
 }
 
 func TestInitGateway_ValidationError(t *testing.T) {
-	gateway, err := newApp("").initGateway(&Config{})
+	gateway, err := newApp("").initGateway(&Config{}, true)
 	require.Error(t, err)
 	assert.Nil(t, gateway)
 }
@@ -389,7 +389,7 @@ func TestGatewayInitErrors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			a := newTestApp(nil)
-			a.initGateway = func(_ *Config) (tmhi.Gateway, error) {
+			a.initGateway = func(*Config, bool) (tmhi.Gateway, error) {
 				return nil, errors.New("gateway init failed")
 			}
 

@@ -3,6 +3,7 @@ package internal
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	tmhi "github.com/hugoh/tmhi-gateway/v3"
@@ -447,4 +448,36 @@ func TestReboot_QuietRequiresYes(t *testing.T) {
 
 	require.ErrorIs(t, a.reboot(t.Context(), cmd), errCannotConfirm)
 	assert.False(t, mg.rebootCalled)
+}
+
+func TestCommandsRequireCredentialsOnlyToLogIn(t *testing.T) {
+	tests := []struct {
+		args []string
+		want bool
+	}{
+		{[]string{cmdLogin}, true},
+		{[]string{"reboot", "--yes"}, true},
+		{[]string{cmdInfo}, false},
+		{[]string{cmdStatus}, false},
+		{[]string{cmdSignal}, false},
+		{[]string{cmdReq, testReqMethod, testReqPath}, false},
+		{[]string{cmdReq, testReqLogin, testReqMethod, testReqPath}, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
+			var got bool
+
+			a := newTestApp(nil)
+			a.initGateway = func(_ *Config, needsLogin bool) (tmhi.Gateway, error) {
+				got = needsLogin
+
+				return &mockGateway{}, nil
+			}
+
+			root := &cli.Command{Name: appName, Commands: a.commands()}
+			require.NoError(t, root.Run(t.Context(), append([]string{appName}, tt.args...)))
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }
