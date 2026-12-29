@@ -44,7 +44,7 @@ func newApp(userAgent string) *app {
 			return getGateway(cfg, userAgent)
 		},
 		newSpinner: newPtermSpinner,
-		confirm:    ptermConfirm,
+		confirm:    confirmOnTerminal,
 	}
 }
 
@@ -56,6 +56,16 @@ func newPtermSpinner(message string) (spinner, error) {
 	}
 
 	return &spinnerWrapper{spinnerPrinter: sp}, nil
+}
+
+// confirmOnTerminal refuses to prompt when stdin is not a terminal: pterm
+// would otherwise wait forever for a key press that cannot come.
+func confirmOnTerminal(ctx context.Context, msg string, defaultVal bool) (bool, error) {
+	if !term.IsTerminal(int(os.Stdin.Fd())) {
+		return false, errCannotConfirm
+	}
+
+	return ptermConfirm(ctx, msg, defaultVal)
 }
 
 // ptermConfirm shows an interactive confirmation prompt, returning early with
@@ -136,6 +146,8 @@ var ErrReqArgs = errors.New("exactly 2 arguments required (HTTP method and path)
 
 // ErrReqMethod is returned when req is given an empty HTTP method.
 var ErrReqMethod = errors.New("HTTP method must not be empty")
+
+var errCannotConfirm = errors.New("cannot ask for confirmation, use --yes to skip it")
 
 var errWebInterfaceDown = errors.New("web interface down")
 
@@ -344,6 +356,10 @@ func (a *app) reboot(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	if !cmd.Bool(ConfigAutoConfirm) {
+		if cmd.Bool(ConfigQuiet) {
+			return errCannotConfirm
+		}
+
 		confirmed, confirmErr := a.confirm(
 			ctx,
 			"Are you sure you want to reboot the gateway?",

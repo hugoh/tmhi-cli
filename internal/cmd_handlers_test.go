@@ -432,3 +432,19 @@ func TestStatus(t *testing.T) {
 		assert.Contains(t, err.Error(), "503")
 	})
 }
+
+func TestReboot_QuietRequiresYes(t *testing.T) {
+	mg := &mockGateway{}
+	a := newTestApp(mg)
+	a.confirm = func(context.Context, string, bool) (bool, error) {
+		t.Error("quiet mode hides the prompt, so it must not be shown")
+
+		return true, nil
+	}
+
+	cmd := newRebootCmd(false, false)
+	cmd.Flags = append(cmd.Flags, &cli.BoolFlag{Name: ConfigQuiet, Value: true})
+
+	require.ErrorIs(t, a.reboot(t.Context(), cmd), errCannotConfirm)
+	assert.False(t, mg.rebootCalled)
+}

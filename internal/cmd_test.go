@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"testing"
+	"time"
 
 	tmhi "github.com/hugoh/tmhi-gateway/v3"
 	"github.com/pterm/pterm"
@@ -427,4 +428,24 @@ func TestGatewayInitErrors(t *testing.T) {
 			assert.Contains(t, err.Error(), "gateway init failed")
 		})
 	}
+}
+
+func TestConfirmOnTerminal_RefusesWithoutTerminal(t *testing.T) {
+	devNull, err := os.Open(os.DevNull)
+	require.NoError(t, err)
+
+	oldStdin := os.Stdin
+	os.Stdin = devNull
+
+	t.Cleanup(func() {
+		os.Stdin = oldStdin
+		_ = devNull.Close()
+	})
+
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+
+	confirmed, err := confirmOnTerminal(ctx, "irrelevant", true)
+	require.ErrorIs(t, err, errCannotConfirm)
+	assert.False(t, confirmed)
 }
