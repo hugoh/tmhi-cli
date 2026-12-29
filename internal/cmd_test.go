@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -234,8 +235,7 @@ func TestSetupColor_Never(t *testing.T) {
 	// Simulate parsing the flag
 	_ = cmd.Set("color", "never")
 
-	_, err := setupColor(t.Context(), cmd)
-	require.NoError(t, err)
+	setupColor(cmd)
 	assert.True(t, pterm.RawOutput, "pterm.RawOutput should be true after --color=never")
 }
 
@@ -255,8 +255,7 @@ func TestSetupColor_Always(t *testing.T) {
 
 	_ = cmd.Set("color", "always")
 
-	_, err := setupColor(t.Context(), cmd)
-	require.NoError(t, err)
+	setupColor(cmd)
 	assert.False(t, pterm.RawOutput, "pterm.RawOutput should be false after --color=always")
 }
 
@@ -275,8 +274,7 @@ func TestSetupColor_AutoDefault(t *testing.T) {
 	}
 
 	// Don't set the flag - test default behavior
-	_, err := setupColor(t.Context(), cmd)
-	require.NoError(t, err)
+	setupColor(cmd)
 
 	// In test environment, stdout is typically not a terminal
 	// so styling should be disabled
@@ -487,4 +485,37 @@ func TestCmd_ErrorsGoToStderrOnce(t *testing.T) {
 			})
 		}
 	}
+}
+
+func writeConfig(t *testing.T, content string) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "config.toml")
+	require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+
+	return path
+}
+
+func TestCmd_BadConfigFileIsReported(t *testing.T) {
+	t.Run("malformed", func(t *testing.T) {
+		path := writeConfig(t, "[gateway\nmodel = \"ARCADYAN\"\n")
+
+		pterm.EnableStyling()
+
+		_, stderr, err := runCmd(t, "--config", path, cmdStatus)
+		require.ErrorIs(t, err, errConfigFile)
+		assert.Contains(t, stderr, path)
+		assert.NotContains(t, stderr, "\x1b[", "no color codes outside a terminal")
+	})
+
+	t.Run("explicit path does not exist", func(t *testing.T) {
+		_, _, err := runCmd(t, "--config", filepath.Join(t.TempDir(), "nope.toml"), cmdStatus)
+		require.ErrorIs(t, err, errConfigFile)
+		require.ErrorIs(t, err, os.ErrNotExist)
+	})
+
+	t.Run("default path may be missing", func(t *testing.T) {
+		_, _, err := runCmd(t, cmdStatus)
+		require.ErrorIs(t, err, ErrInvalidConfig)
+	})
 }

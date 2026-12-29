@@ -419,7 +419,7 @@ func applyLightBgTheme() {
 	pterm.ThemeDefault.FatalPrefixStyle = pterm.Style{pterm.FgLightWhite, pterm.BgRed}
 }
 
-func setupColor(ctx context.Context, cmd *cli.Command) (context.Context, error) {
+func setupColor(cmd *cli.Command) {
 	colorValue := cmd.String(ConfigColor)
 	switch colorValue {
 	case "always":
@@ -435,8 +435,6 @@ func setupColor(ctx context.Context, cmd *cli.Command) (context.Context, error) 
 	case "never":
 		pterm.DisableStyling()
 	}
-
-	return ctx, nil
 }
 
 // Cmd runs the CLI application with the given version string.
@@ -452,7 +450,11 @@ func Cmd(version string) error {
 		Version:  version,
 		Flags:    cliApp.flags(&configFile, configSource),
 		Commands: cliApp.commands(),
-		Before:   setupColor,
+		Before: func(ctx context.Context, cmd *cli.Command) (context.Context, error) {
+			setupColor(cmd)
+
+			return ctx, checkConfigFile(configFile, cmd.IsSet(ConfigConfig))
+		},
 		OnUsageError: func(_ context.Context, _ *cli.Command, err error, _ bool) error {
 			return err
 		},

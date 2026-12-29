@@ -3,16 +3,20 @@ package internal
 import (
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/BurntSushi/toml"
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/go-ozzo/ozzo-validation/v4/is"
 )
 
 // ErrInvalidConfig is returned when configuration validation fails.
 var ErrInvalidConfig = errors.New("invalid configuration")
+
+var errConfigFile = errors.New("cannot load the configuration file")
 
 // Config holds all configuration values for the CLI application.
 type Config struct {
@@ -57,6 +61,19 @@ func (c *Config) Validate() error {
 	}
 
 	return nil
+}
+
+// checkConfigFile reports problems that cli-altsrc silently ignores when it
+// reads the flag values from the file.
+func checkConfigFile(path string, required bool) error {
+	var content map[string]any
+
+	_, err := toml.DecodeFile(path, &content)
+	if err == nil || (!required && errors.Is(err, os.ErrNotExist)) {
+		return nil
+	}
+
+	return fmt.Errorf("%w %q: %w", errConfigFile, path, err)
 }
 
 func describeFieldErrors(errs validation.Errors) string {

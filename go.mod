@@ -3,6 +3,7 @@ module github.com/hugoh/tmhi-cli
 go 1.27.0
 
 require (
+	github.com/BurntSushi/toml v1.6.0
 	github.com/go-ozzo/ozzo-validation/v4 v4.7.0
 	github.com/hugoh/cellular-signal/v2 v2.0.4
 	github.com/hugoh/tmhi-gateway/v3 v3.2.2
@@ -21,7 +22,6 @@ require (
 	atomicgo.dev/cursor v0.2.0 // indirect
 	atomicgo.dev/keyboard v0.2.10 // indirect
 	atomicgo.dev/schedule v0.1.0 // indirect
-	github.com/BurntSushi/toml v1.6.0 // indirect
 	github.com/asaskevich/govalidator v0.0.0-20230301143203-a9d515a09cc2 // indirect
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
