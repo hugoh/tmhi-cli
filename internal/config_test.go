@@ -160,3 +160,9 @@ func TestFlagNameFromField_UnknownField(t *testing.T) {
 	result := flagNameFromField("UnknownField")
 	assert.Equal(t, "unknownfield", result)
 }
+
+func TestConfig_Validate_ListsFlagsInStableOrder(t *testing.T) {
+	err := (&Config{}).Validate()
+	require.ErrorIs(t, err, ErrInvalidConfig)
+	assert.Regexp(t, `--gateway\.ip: .*; --gateway\.model: .*; --login\.password: `, err.Error())
+}

@@ -115,7 +115,7 @@ func (a *app) flags(configFile *string, configSource altsrc.Sourcer) []cli.Flag 
 			Name:    ConfigQuiet,
 			Aliases: []string{"q"},
 			Value:   false,
-			Usage:   "quiet mode, suppresses output",
+			Usage:   "quiet mode, only shows errors",
 			Action: func(_ context.Context, _ *cli.Command, v bool) error {
 				if v {
 					pterm.DisableOutput()

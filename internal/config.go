@@ -3,12 +3,12 @@ package internal
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/go-ozzo/ozzo-validation/v4/is"
-	"github.com/pterm/pterm"
 )
 
 // ErrInvalidConfig is returned when configuration validation fails.
@@ -50,18 +50,27 @@ func (c *Config) Validate() error {
 	)
 	if err != nil {
 		if errs, ok := errors.AsType[validation.Errors](err); ok {
-			for field, fieldErr := range errs {
-				if fieldErr != nil {
-					flagName := flagNameFromField(field)
-					pterm.Error.Printf("error: --%s: %s\n", flagName, fieldErr.Error())
-				}
-			}
+			return fmt.Errorf("%w: %s", ErrInvalidConfig, describeFieldErrors(errs))
 		}
 
-		return displayed(fmt.Errorf("%w: %w", ErrInvalidConfig, err))
+		return fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
 
 	return nil
+}
+
+func describeFieldErrors(errs validation.Errors) string {
+	descriptions := make([]string, 0, len(errs))
+	for field, fieldErr := range errs {
+		descriptions = append(
+			descriptions,
+			fmt.Sprintf("--%s: %v", flagNameFromField(field), fieldErr),
+		)
+	}
+
+	slices.Sort(descriptions)
+
+	return strings.Join(descriptions, "; ")
 }
 
 func flagNameFromField(field string) string {

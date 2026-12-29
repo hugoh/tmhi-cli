@@ -453,10 +453,8 @@ func Cmd(version string) error {
 		Flags:    cliApp.flags(&configFile, configSource),
 		Commands: cliApp.commands(),
 		Before:   setupColor,
-		OnUsageError: func(_ context.Context, cmd *cli.Command, err error, _ bool) error {
-			_, _ = fmt.Fprintf(cmd.ErrWriter, "error: %v\n", err)
-
-			return displayed(err)
+		OnUsageError: func(_ context.Context, _ *cli.Command, err error, _ bool) error {
+			return err
 		},
 	}
 
@@ -465,8 +463,10 @@ func Cmd(version string) error {
 
 	err := root.Run(ctx, os.Args)
 	if err != nil {
-		if _, ok := errors.AsType[*displayedError](err); !ok {
-			pterm.Error.Println(err)
+		// Quiet mode mutes pterm, so nothing has been displayed yet.
+		_, alreadyDisplayed := errors.AsType[*displayedError](err)
+		if !alreadyDisplayed || root.Bool(ConfigQuiet) {
+			_, _ = fmt.Fprint(os.Stderr, pterm.Error.Sprintln(err))
 		}
 	}
 

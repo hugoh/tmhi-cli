@@ -3,7 +3,9 @@ package internal
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -216,37 +218,6 @@ func TestCmd_Version(t *testing.T) {
 	)
 }
 
-func TestCmd_UsageError(t *testing.T) {
-	oldArgs := os.Args
-	os.Args = []string{appName, "--invalid-flag"}
-
-	t.Cleanup(func() { os.Args = oldArgs })
-
-	var err error
-
-	out := capturer.CaptureOutput(func() {
-		err = Cmd("test-version")
-	})
-
-	require.Error(t, err)
-	assert.Contains(t, out, "error:")
-}
-
-func TestCmd_InvalidConfig(t *testing.T) {
-	oldArgs := os.Args
-	os.Args = []string{appName, "login"}
-
-	t.Cleanup(func() { os.Args = oldArgs })
-
-	var err error
-
-	capturer.CaptureOutput(func() {
-		err = Cmd("test-version")
-	})
-
-	require.ErrorIs(t, err, ErrInvalidConfig)
-}
-
 func TestSetupColor_Never(t *testing.T) {
 	// Reset pterm state before test
 	pterm.EnableStyling()
@@ -448,4 +419,72 @@ func TestConfirmOnTerminal_RefusesWithoutTerminal(t *testing.T) {
 	confirmed, err := confirmOnTerminal(ctx, "irrelevant", true)
 	require.ErrorIs(t, err, errCannotConfirm)
 	assert.False(t, confirmed)
+}
+
+func runCmd(t *testing.T, args ...string) (string, string, error) {
+	t.Helper()
+
+	oldArgs := os.Args
+	oldSpinnerWriter := pterm.DefaultSpinner.Writer
+
+	os.Args = append([]string{appName}, args...)
+
+	t.Cleanup(func() {
+		os.Args = oldArgs
+		pterm.DefaultSpinner.Writer = oldSpinnerWriter
+
+		pterm.EnableOutput()
+	})
+
+	var (
+		stdout string
+		err    error
+	)
+
+	stderr := capturer.CaptureStderr(func() {
+		// pterm holds on to the os.Stderr it saw at startup.
+		pterm.DefaultSpinner.Writer = os.Stderr
+		stdout = capturer.CaptureStdout(func() { err = Cmd("test-version") })
+	})
+
+	return stdout, stderr, err
+}
+
+func TestCmd_ErrorsGoToStderrOnce(t *testing.T) {
+	// The invalid method makes the request fail before anything is sent.
+	failingReq := []string{
+		"--" + ConfigModel,
+		ARCADYAN,
+		"--" + ConfigPassword,
+		testPassword,
+		cmdReq,
+		"BAD METHOD",
+		"/",
+	}
+
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"usage error", []string{"--invalid-flag"}, "invalid-flag"},
+		{"invalid config", []string{cmdLogin}, "--" + ConfigModel + ": cannot be blank"},
+		{"failed operation", failingReq, "invalid method"},
+	}
+
+	for _, tt := range tests {
+		for _, quiet := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/quiet=%t", tt.name, quiet), func(t *testing.T) {
+				args := tt.args
+				if quiet {
+					args = append([]string{"--" + ConfigQuiet}, args...)
+				}
+
+				stdout, stderr, err := runCmd(t, args...)
+				require.Error(t, err)
+				assert.Empty(t, stdout)
+				assert.Equal(t, 1, strings.Count(stderr, tt.want), stderr)
+			})
+		}
+	}
 }
