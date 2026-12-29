@@ -10,13 +10,8 @@ import (
 )
 
 func displayStatusResult(result *tmhi.StatusResult) {
-	switch {
-	case result.WebInterfaceUp:
+	if result.WebInterfaceUp {
 		pterm.Success.Println("Web interface up")
-	case result.Error != nil:
-		pterm.Error.Println("Web interface down: " + result.Error.Error())
-	default:
-		pterm.Error.Printfln("Web interface down: status %d", result.StatusCode)
 	}
 
 	if result.Registration != "" {
@@ -80,6 +75,15 @@ func displaySignalMetrics(header string, metrics *tmhi.SignalData, extras ...[]s
 	}
 	for _, metric := range ratedMetrics {
 		rating := metric.rate(float64(metric.value))
+
+		// The gateway library decodes an absent value as 0, which no real
+		// power reading (in dBm) can be.
+		if metric.value == 0 && rating.Metric.Unit() == "dBm" {
+			tableData = append(tableData, []string{metric.name, "n/a", ""})
+
+			continue
+		}
+
 		tableData = append(tableData, []string{
 			metric.name,
 			strconv.FormatFloat(rating.Value, 'f', -1, 64) + " " + rating.Metric.Unit(),

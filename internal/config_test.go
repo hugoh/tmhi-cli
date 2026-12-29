@@ -140,7 +140,7 @@ func TestConfig_Validate(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := tt.config.Validate()
+			err := tt.config.Validate(true)
 			if tt.wantErr != nil {
 				require.Error(t, err)
 				assert.ErrorIs(t, err, tt.wantErr)
@@ -159,4 +159,17 @@ func TestFlagNameFromField_KnownField(t *testing.T) {
 func TestFlagNameFromField_UnknownField(t *testing.T) {
 	result := flagNameFromField("UnknownField")
 	assert.Equal(t, "unknownfield", result)
+}
+
+func TestConfig_Validate_ListsFlagsInStableOrder(t *testing.T) {
+	err := (&Config{}).Validate(true)
+	require.ErrorIs(t, err, ErrInvalidConfig)
+	assert.Regexp(t, `--gateway\.ip: .*; --gateway\.model: .*; --login\.password: `, err.Error())
+}
+
+func TestConfig_Validate_CredentialsOnlyNeededForLogin(t *testing.T) {
+	cfg := &Config{Model: ARCADYAN, IP: defaultIP, Timeout: DefaultTimeout}
+
+	require.NoError(t, cfg.Validate(false))
+	require.ErrorIs(t, cfg.Validate(true), ErrInvalidConfig)
 }

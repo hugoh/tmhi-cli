@@ -3,9 +3,12 @@ package internal
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	tmhi "github.com/hugoh/tmhi-gateway/v3"
 )
+
+const retryWait = time.Second
 
 var errUnknownGateway = errors.New("unknown gateway")
 
@@ -17,6 +20,7 @@ func getGateway(cfg *Config, userAgent string) (tmhi.Gateway, error) {
 		Password:  cfg.Password,
 		Timeout:   cfg.Timeout,
 		Retries:   cfg.Retries,
+		RetryWait: retryWait,
 		UserAgent: userAgent,
 		DryRun:    cfg.DryRun,
 		Debug:     cfg.Debug,

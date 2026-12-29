@@ -14,7 +14,6 @@ import (
 	tmhi "github.com/hugoh/tmhi-gateway/v3"
 	"github.com/muesli/termenv"
 	"github.com/pterm/pterm"
-	altsrc "github.com/urfave/cli-altsrc/v3"
 	"github.com/urfave/cli/v3"
 	"golang.org/x/term"
 )
@@ -28,17 +27,23 @@ type spinner interface {
 // so tests can swap them without mutating package state.
 type app struct {
 	config      *Config
-	initGateway func(*Config) (tmhi.Gateway, error)
+	initGateway func(cfg *Config, needsLogin bool) (tmhi.Gateway, error)
 	newSpinner  func(message string) (spinner, error)
 	confirm     func(ctx context.Context, msg string, defaultVal bool) (bool, error)
 }
 
-func newApp() *app {
+func newApp(userAgent string) *app {
 	return &app{
-		config:      &Config{},
-		initGateway: initGateway,
-		newSpinner:  newPtermSpinner,
-		confirm:     ptermConfirm,
+		config: &Config{},
+		initGateway: func(cfg *Config, needsLogin bool) (tmhi.Gateway, error) {
+			if err := cfg.Validate(needsLogin); err != nil {
+				return nil, err
+			}
+
+			return getGateway(cfg, userAgent)
+		},
+		newSpinner: newPtermSpinner,
+		confirm:    confirmOnTerminal,
 	}
 }
 
@@ -50,6 +55,16 @@ func newPtermSpinner(message string) (spinner, error) {
 	}
 
 	return &spinnerWrapper{spinnerPrinter: sp}, nil
+}
+
+// confirmOnTerminal refuses to prompt when stdin is not a terminal: pterm
+// would otherwise wait forever for a key press that cannot come.
+func confirmOnTerminal(ctx context.Context, msg string, defaultVal bool) (bool, error) {
+	if !term.IsTerminal(int(os.Stdin.Fd())) {
+		return false, errCannotConfirm
+	}
+
+	return ptermConfirm(ctx, msg, defaultVal)
 }
 
 // ptermConfirm shows an interactive confirmation prompt, returning early with
@@ -131,6 +146,10 @@ var ErrReqArgs = errors.New("exactly 2 arguments required (HTTP method and path)
 // ErrReqMethod is returned when req is given an empty HTTP method.
 var ErrReqMethod = errors.New("HTTP method must not be empty")
 
+var errCannotConfirm = errors.New("cannot ask for confirmation, use --yes to skip it")
+
+var errWebInterfaceDown = errors.New("web interface down")
+
 // fetchWithFeedback runs an operation with a spinner, handling success/failure.
 // It starts a spinner with the given message, executes the fetch function,
 // displays the result using the display function, and properly stops the spinner.
@@ -192,17 +211,8 @@ func runWithFeedback(
 	return err
 }
 
-//nolint:ireturn
-func initGateway(cfg *Config) (tmhi.Gateway, error) {
-	if err := cfg.Validate(); err != nil {
-		return nil, err
-	}
-
-	return getGateway(cfg, "")
-}
-
 func (a *app) login(ctx context.Context, _ *cli.Command) error {
-	gateway, err := a.initGateway(a.config)
+	gateway, err := a.initGateway(a.config, true)
 	if err != nil {
 		return err
 	}
@@ -229,7 +239,7 @@ func (a *app) req(ctx context.Context, cmd *cli.Command) error {
 		return ErrReqMethod
 	}
 
-	gateway, err := a.initGateway(a.config)
+	gateway, err := a.initGateway(a.config, cmd.Bool(cmdLogin))
 	if err != nil {
 		return err
 	}
@@ -266,7 +276,7 @@ func (a *app) req(ctx context.Context, cmd *cli.Command) error {
 }
 
 func (a *app) info(ctx context.Context, _ *cli.Command) error {
-	gateway, err := a.initGateway(a.config)
+	gateway, err := a.initGateway(a.config, false)
 	if err != nil {
 		return err
 	}
@@ -283,12 +293,12 @@ func (a *app) info(ctx context.Context, _ *cli.Command) error {
 }
 
 func (a *app) status(ctx context.Context, _ *cli.Command) error {
-	gateway, err := a.initGateway(a.config)
+	gateway, err := a.initGateway(a.config, false)
 	if err != nil {
 		return err
 	}
 
-	_, err = fetchWithFeedback(
+	result, err := fetchWithFeedback(
 		ctx,
 		a.newSpinner,
 		"Checking gateway status...",
@@ -297,12 +307,26 @@ func (a *app) status(ctx context.Context, _ *cli.Command) error {
 		},
 		displayStatusResult,
 	)
+	if err != nil {
+		return err
+	}
 
-	return err
+	return statusError(result)
+}
+
+func statusError(result *tmhi.StatusResult) error {
+	switch {
+	case result.WebInterfaceUp:
+		return nil
+	case result.Error != nil:
+		return fmt.Errorf("%w: %w", errWebInterfaceDown, result.Error)
+	default:
+		return fmt.Errorf("%w: status %d", errWebInterfaceDown, result.StatusCode)
+	}
 }
 
 func (a *app) signal(ctx context.Context, _ *cli.Command) error {
-	gateway, err := a.initGateway(a.config)
+	gateway, err := a.initGateway(a.config, false)
 	if err != nil {
 		return err
 	}
@@ -319,7 +343,7 @@ func (a *app) signal(ctx context.Context, _ *cli.Command) error {
 }
 
 func (a *app) reboot(ctx context.Context, cmd *cli.Command) error {
-	gateway, err := a.initGateway(a.config)
+	gateway, err := a.initGateway(a.config, true)
 	if err != nil {
 		return err
 	}
@@ -331,6 +355,10 @@ func (a *app) reboot(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	if !cmd.Bool(ConfigAutoConfirm) {
+		if cmd.Bool(ConfigQuiet) {
+			return errCannotConfirm
+		}
+
 		confirmed, confirmErr := a.confirm(
 			ctx,
 			"Are you sure you want to reboot the gateway?",
@@ -390,7 +418,7 @@ func applyLightBgTheme() {
 	pterm.ThemeDefault.FatalPrefixStyle = pterm.Style{pterm.FgLightWhite, pterm.BgRed}
 }
 
-func setupColor(ctx context.Context, cmd *cli.Command) (context.Context, error) {
+func setupColor(cmd *cli.Command) {
 	colorValue := cmd.String(ConfigColor)
 	switch colorValue {
 	case "always":
@@ -406,35 +434,28 @@ func setupColor(ctx context.Context, cmd *cli.Command) (context.Context, error) 
 	case "never":
 		pterm.DisableStyling()
 	}
+}
 
-	return ctx, nil
+// before runs once every flag is parsed, including those after the command.
+func before(ctx context.Context, cmd *cli.Command) (context.Context, error) {
+	setupColor(cmd)
+
+	return ctx, loadConfigFile(cmd)
 }
 
 // Cmd runs the CLI application with the given version string.
 func Cmd(version string) error {
-	var configFile string
-
-	configSource := altsrc.NewStringPtrSourcer(&configFile)
-	cliApp := newApp()
-	cliApp.initGateway = func(cfg *Config) (tmhi.Gateway, error) {
-		if err := cfg.Validate(); err != nil {
-			return nil, err
-		}
-
-		return getGateway(cfg, appName+"/"+version)
-	}
+	cliApp := newApp(appName + "/" + version)
 
 	root := &cli.Command{
 		Name:     appName,
 		Usage:    "Utility to interact with T-Mobile Home Internet gateway",
 		Version:  version,
-		Flags:    cliApp.flags(&configFile, configSource),
+		Flags:    cliApp.flags(),
 		Commands: cliApp.commands(),
-		Before:   setupColor,
-		OnUsageError: func(_ context.Context, cmd *cli.Command, err error, _ bool) error {
-			_, _ = fmt.Fprintf(cmd.ErrWriter, "error: %v\n", err)
-
-			return displayed(err)
+		Before:   before,
+		OnUsageError: func(_ context.Context, _ *cli.Command, err error, _ bool) error {
+			return err
 		},
 	}
 
@@ -443,8 +464,10 @@ func Cmd(version string) error {
 
 	err := root.Run(ctx, os.Args)
 	if err != nil {
-		if _, ok := errors.AsType[*displayedError](err); !ok {
-			pterm.Error.Println(err)
+		// Quiet mode mutes pterm, so nothing has been displayed yet.
+		_, alreadyDisplayed := errors.AsType[*displayedError](err)
+		if !alreadyDisplayed || root.Bool(ConfigQuiet) {
+			_, _ = fmt.Fprint(os.Stderr, pterm.Error.Sprintln(err))
 		}
 	}
 

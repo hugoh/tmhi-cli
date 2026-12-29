@@ -1,6 +1,10 @@
 package internal
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -82,4 +86,31 @@ func TestGateway(t *testing.T) {
 		assert.NotNil(t, g)
 		assert.IsType(t, &tmhi.NokiaGateway{}, g)
 	})
+}
+
+func TestGateway_WaitsBetweenRetries(t *testing.T) {
+	var hits atomic.Int32
+
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		hits.Add(1)
+		panic(http.ErrAbortHandler)
+	}))
+	defer server.Close()
+
+	gateway, err := getGateway(&Config{
+		Model:   ARCADYAN,
+		IP:      server.Listener.Addr().String(),
+		Timeout: DefaultTimeout,
+		Retries: 3,
+	}, "")
+	require.NoError(t, err)
+
+	defer gateway.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), retryWait/4)
+	defer cancel()
+
+	_, err = gateway.Info(ctx)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Equal(t, int32(1), hits.Load(), "the second attempt should wait first")
 }

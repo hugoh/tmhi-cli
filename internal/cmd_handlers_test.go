@@ -3,8 +3,8 @@ package internal
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
-	"time"
 
 	tmhi "github.com/hugoh/tmhi-gateway/v3"
 	"github.com/stretchr/testify/assert"
@@ -25,6 +25,7 @@ type mockGateway struct {
 	infoErr       error
 	statusCalled  bool
 	statusErr     error
+	statusCode    int
 	rebootCalled  bool
 	rebootErr     error
 	requestCalled bool
@@ -69,6 +70,10 @@ func (m *mockGateway) Status(context.Context) *tmhi.StatusResult {
 	m.statusCalled = true
 	if m.statusErr != nil {
 		return &tmhi.StatusResult{Error: m.statusErr}
+	}
+
+	if m.statusCode != 0 {
+		return &tmhi.StatusResult{StatusCode: m.statusCode}
 	}
 
 	return &tmhi.StatusResult{WebInterfaceUp: true}
@@ -173,15 +178,6 @@ func TestHandlerSuccessAndFailure(t *testing.T) {
 			assert.True(t, tt.called(mg))
 		})
 	}
-}
-
-func TestStatus_GatewayErrorSurfacesInResultNotReturnError(t *testing.T) {
-	mg := &mockGateway{statusErr: errors.New("status boom")}
-	a := newTestApp(mg)
-
-	err := a.status(t.Context(), nil)
-	require.NoError(t, err)
-	assert.True(t, mg.statusCalled)
 }
 
 func TestReboot_DryRunFlagAndFailure(t *testing.T) {
@@ -415,18 +411,73 @@ func newSpyingSpinnerFactory() (func(string) (spinner, error), *[]*trackingSpinn
 	return factory, &spinners
 }
 
-func TestInitGateway(t *testing.T) {
-	t.Run("returns gateway on success", func(t *testing.T) {
-		cfg := &Config{
-			Model:    NOK5G21,
-			IP:       defaultIP,
-			Username: defaultUser,
-			Password: "test",
-			Timeout:  5 * time.Second,
-		}
+func TestStatus(t *testing.T) {
+	t.Run("web interface up succeeds", func(t *testing.T) {
+		mg := &mockGateway{}
 
-		g, err := initGateway(cfg)
-		require.NoError(t, err)
-		assert.NotNil(t, g)
+		require.NoError(t, newTestApp(mg).status(t.Context(), nil))
+		assert.True(t, mg.statusCalled)
 	})
+
+	t.Run("unreachable gateway is an error", func(t *testing.T) {
+		statusErr := errors.New("status boom")
+
+		err := newTestApp(&mockGateway{statusErr: statusErr}).status(t.Context(), nil)
+		require.ErrorIs(t, err, errWebInterfaceDown)
+		require.ErrorIs(t, err, statusErr)
+	})
+
+	t.Run("HTTP failure is an error", func(t *testing.T) {
+		err := newTestApp(&mockGateway{statusCode: 503}).status(t.Context(), nil)
+		require.ErrorIs(t, err, errWebInterfaceDown)
+		assert.Contains(t, err.Error(), "503")
+	})
+}
+
+func TestReboot_QuietRequiresYes(t *testing.T) {
+	mg := &mockGateway{}
+	a := newTestApp(mg)
+	a.confirm = func(context.Context, string, bool) (bool, error) {
+		t.Error("quiet mode hides the prompt, so it must not be shown")
+
+		return true, nil
+	}
+
+	cmd := newRebootCmd(false, false)
+	cmd.Flags = append(cmd.Flags, &cli.BoolFlag{Name: ConfigQuiet, Value: true})
+
+	require.ErrorIs(t, a.reboot(t.Context(), cmd), errCannotConfirm)
+	assert.False(t, mg.rebootCalled)
+}
+
+func TestCommandsRequireCredentialsOnlyToLogIn(t *testing.T) {
+	tests := []struct {
+		args []string
+		want bool
+	}{
+		{[]string{cmdLogin}, true},
+		{[]string{"reboot", "--yes"}, true},
+		{[]string{cmdInfo}, false},
+		{[]string{cmdStatus}, false},
+		{[]string{cmdSignal}, false},
+		{[]string{cmdReq, testReqMethod, testReqPath}, false},
+		{[]string{cmdReq, testReqLogin, testReqMethod, testReqPath}, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
+			var got bool
+
+			a := newTestApp(nil)
+			a.initGateway = func(_ *Config, needsLogin bool) (tmhi.Gateway, error) {
+				got = needsLogin
+
+				return &mockGateway{}, nil
+			}
+
+			root := &cli.Command{Name: appName, Commands: a.commands()}
+			require.NoError(t, root.Run(t.Context(), append([]string{appName}, tt.args...)))
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }
