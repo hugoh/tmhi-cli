@@ -24,6 +24,7 @@ type mockGateway struct {
 	infoErr       error
 	statusCalled  bool
 	statusErr     error
+	statusCode    int
 	rebootCalled  bool
 	rebootErr     error
 	requestCalled bool
@@ -68,6 +69,10 @@ func (m *mockGateway) Status(context.Context) *tmhi.StatusResult {
 	m.statusCalled = true
 	if m.statusErr != nil {
 		return &tmhi.StatusResult{Error: m.statusErr}
+	}
+
+	if m.statusCode != 0 {
+		return &tmhi.StatusResult{StatusCode: m.statusCode}
 	}
 
 	return &tmhi.StatusResult{WebInterfaceUp: true}
@@ -172,15 +177,6 @@ func TestHandlerSuccessAndFailure(t *testing.T) {
 			assert.True(t, tt.called(mg))
 		})
 	}
-}
-
-func TestStatus_GatewayErrorSurfacesInResultNotReturnError(t *testing.T) {
-	mg := &mockGateway{statusErr: errors.New("status boom")}
-	a := newTestApp(mg)
-
-	err := a.status(t.Context(), nil)
-	require.NoError(t, err)
-	assert.True(t, mg.statusCalled)
 }
 
 func TestReboot_DryRunFlagAndFailure(t *testing.T) {
@@ -412,4 +408,27 @@ func newSpyingSpinnerFactory() (func(string) (spinner, error), *[]*trackingSpinn
 	}
 
 	return factory, &spinners
+}
+
+func TestStatus(t *testing.T) {
+	t.Run("web interface up succeeds", func(t *testing.T) {
+		mg := &mockGateway{}
+
+		require.NoError(t, newTestApp(mg).status(t.Context(), nil))
+		assert.True(t, mg.statusCalled)
+	})
+
+	t.Run("unreachable gateway is an error", func(t *testing.T) {
+		statusErr := errors.New("status boom")
+
+		err := newTestApp(&mockGateway{statusErr: statusErr}).status(t.Context(), nil)
+		require.ErrorIs(t, err, errWebInterfaceDown)
+		require.ErrorIs(t, err, statusErr)
+	})
+
+	t.Run("HTTP failure is an error", func(t *testing.T) {
+		err := newTestApp(&mockGateway{statusCode: 503}).status(t.Context(), nil)
+		require.ErrorIs(t, err, errWebInterfaceDown)
+		assert.Contains(t, err.Error(), "503")
+	})
 }

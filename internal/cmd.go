@@ -137,6 +137,8 @@ var ErrReqArgs = errors.New("exactly 2 arguments required (HTTP method and path)
 // ErrReqMethod is returned when req is given an empty HTTP method.
 var ErrReqMethod = errors.New("HTTP method must not be empty")
 
+var errWebInterfaceDown = errors.New("web interface down")
+
 // fetchWithFeedback runs an operation with a spinner, handling success/failure.
 // It starts a spinner with the given message, executes the fetch function,
 // displays the result using the display function, and properly stops the spinner.
@@ -285,7 +287,7 @@ func (a *app) status(ctx context.Context, _ *cli.Command) error {
 		return err
 	}
 
-	_, err = fetchWithFeedback(
+	result, err := fetchWithFeedback(
 		ctx,
 		a.newSpinner,
 		"Checking gateway status...",
@@ -294,8 +296,22 @@ func (a *app) status(ctx context.Context, _ *cli.Command) error {
 		},
 		displayStatusResult,
 	)
+	if err != nil {
+		return err
+	}
 
-	return err
+	return statusError(result)
+}
+
+func statusError(result *tmhi.StatusResult) error {
+	switch {
+	case result.WebInterfaceUp:
+		return nil
+	case result.Error != nil:
+		return fmt.Errorf("%w: %w", errWebInterfaceDown, result.Error)
+	default:
+		return fmt.Errorf("%w: status %d", errWebInterfaceDown, result.StatusCode)
+	}
 }
 
 func (a *app) signal(ctx context.Context, _ *cli.Command) error {

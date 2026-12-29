@@ -10,13 +10,8 @@ import (
 )
 
 func displayStatusResult(result *tmhi.StatusResult) {
-	switch {
-	case result.WebInterfaceUp:
+	if result.WebInterfaceUp {
 		pterm.Success.Println("Web interface up")
-	case result.Error != nil:
-		pterm.Error.Println("Web interface down: " + result.Error.Error())
-	default:
-		pterm.Error.Printfln("Web interface down: status %d", result.StatusCode)
 	}
 
 	if result.Registration != "" {

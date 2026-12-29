@@ -2,7 +2,6 @@ package internal
 
 import (
 	"bytes"
-	"errors"
 	"os"
 	"testing"
 
@@ -33,40 +32,23 @@ func captureDefaultOutput(t *testing.T) *bytes.Buffer {
 }
 
 func TestDisplayStatusResult(t *testing.T) {
-	pterm.DisableStyling()
-	t.Cleanup(pterm.EnableStyling)
+	const upMessage = "Web interface up"
 
 	t.Run("web interface up", func(t *testing.T) {
-		result := &tmhi.StatusResult{WebInterfaceUp: true}
+		buf := captureDefaultOutput(t)
 
-		assert.NotPanics(t, func() { displayStatusResult(result) })
+		displayStatusResult(&tmhi.StatusResult{WebInterfaceUp: true, Registration: testRegState})
+
+		assert.Contains(t, buf.String(), upMessage)
+		assert.Contains(t, buf.String(), "Registration status: "+testRegState)
 	})
 
-	t.Run("web interface down with error", func(t *testing.T) {
-		result := &tmhi.StatusResult{
-			WebInterfaceUp: false,
-			Error:          errors.New("connection refused"),
-		}
+	t.Run("web interface down", func(t *testing.T) {
+		buf := captureDefaultOutput(t)
 
-		assert.NotPanics(t, func() { displayStatusResult(result) })
-	})
+		displayStatusResult(&tmhi.StatusResult{StatusCode: 503})
 
-	t.Run("web interface down with status code", func(t *testing.T) {
-		result := &tmhi.StatusResult{
-			WebInterfaceUp: false,
-			StatusCode:     503,
-		}
-
-		assert.NotPanics(t, func() { displayStatusResult(result) })
-	})
-
-	t.Run("with registration status", func(t *testing.T) {
-		result := &tmhi.StatusResult{
-			WebInterfaceUp: true,
-			Registration:   testRegState,
-		}
-
-		assert.NotPanics(t, func() { displayStatusResult(result) })
+		assert.NotContains(t, buf.String(), upMessage)
 	})
 }
 
