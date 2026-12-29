@@ -316,6 +316,7 @@ func TestDebugFlagAction(t *testing.T) {
 	cmd := &cli.Command{Flags: flags}
 	err := debugFlag.Action(t.Context(), cmd, true)
 	require.NoError(t, err)
+	assert.True(t, pterm.PrintDebugMessages, "debug mode should enable debug messages")
 }
 
 func TestQuietFlagAction(t *testing.T) {
@@ -342,6 +343,7 @@ func TestQuietFlagAction(t *testing.T) {
 	cmd := &cli.Command{Flags: flags}
 	err := quietFlag.Action(t.Context(), cmd, true)
 	require.NoError(t, err)
+	assert.False(t, pterm.Output, "quiet mode should mute pterm")
 }
 
 func TestInitGateway_Success(t *testing.T) {
@@ -548,4 +550,28 @@ func TestPasswordPrecedence(t *testing.T) {
 		"from-flag",
 		parseConfig(t, "-c", path, "--login.password", "from-flag").Password,
 	)
+}
+
+func TestConfigFileFillsConfig(t *testing.T) {
+	path := writeConfig(t, `
+retries = 2
+timeout = "10s"
+
+[gateway]
+model = "NOK5G21"
+ip = "10.0.0.1"
+
+[login]
+username = "someone"
+password = "s3cret"
+`)
+
+	assert.Equal(t, &Config{
+		Model:    NOK5G21,
+		IP:       "10.0.0.1",
+		Username: "someone",
+		Password: "s3cret",
+		Timeout:  10 * time.Second,
+		Retries:  2,
+	}, parseConfig(t, "-c", path))
 }
